@@ -1,5 +1,6 @@
 const DAY = 86400000;
 const TOTAL_DAYS = 364;
+const MAX_PER_DAY = 15;
 
 const PATTERNS = {
   random:   { min: 0, max: 12, probability: 0.75 },
@@ -28,10 +29,64 @@ function formatDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
+function applyTarget(contributions, target, random) {
+  const capacity = TOTAL_DAYS * MAX_PER_DAY;
+
+  if (!Number.isInteger(target) || target < 0 || target > capacity) {
+    throw new Error(`Target must be between 0 and ${capacity}.`);
+  }
+
+  const originalTotal = contributions.reduce(
+    (sum, day) => sum + day.count,
+    0
+  );
+
+  if (target === 0) {
+    contributions.forEach(day => day.count = 0);
+    return;
+  }
+
+  // Scale the original pattern to the requested total.
+  if (originalTotal > 0) {
+    for (const day of contributions) {
+      day.count = Math.min(
+        MAX_PER_DAY,
+        Math.floor((day.count * target) / originalTotal)
+      );
+    }
+  }
+
+  let currentTotal = contributions.reduce(
+    (sum, day) => sum + day.count,
+    0
+  );
+
+  // Distribute the remaining contributions.
+  while (currentTotal < target) {
+    const available = [];
+
+    for (let i = 0; i < contributions.length; i++) {
+      if (contributions[i].count < MAX_PER_DAY) {
+        available.push(i);
+      }
+    }
+
+    if (available.length === 0) {
+      throw new Error("Unable to reach requested target.");
+    }
+
+    const index = available[randomInt(random, 0, available.length - 1)];
+
+    contributions[index].count++;
+    currentTotal++;
+  }
+}
+
 export function generatePattern({
   type = "random",
   seed = Date.now(),
   endDate,
+  target,
 } = {}) {
   const config = PATTERNS[type];
 
@@ -67,10 +122,16 @@ export function generatePattern({
     });
   }
 
+  if (target !== undefined) {
+    applyTarget(contributions, target, random);
+  }
+
   return {
     version: 1,
     type,
     seed: Number(seed),
+    simulated: true,
+    target: target ?? null,
     startDate: formatDate(start),
     endDate: formatDate(end),
     totalDays: TOTAL_DAYS,

@@ -6,7 +6,7 @@ import { generatePattern } from "./generator.js";
 import { renderPreview } from "./preview.js";
 import { exportPattern } from "./exporter.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 
 const HELP = `
 commit — GitHub Contribution Pattern Generator
@@ -22,6 +22,7 @@ Commands:
 Options:
   -t, --type <type>     random, sparse, balanced, dense
   -s, --seed <number>   Reproducible random seed
+      --target <number> Exact simulated contribution total
   -o, --output <file>   Output file
   -i, --input <file>    Input pattern file
   -f, --format <format> json or csv
@@ -31,12 +32,15 @@ Options:
 Examples:
   commit generate
   commit generate --type balanced
-  commit generate --type dense --seed 42
+  commit generate --type balanced --target 4000 --seed 42
   commit preview
   commit export --format csv
-  commit export --input my-pattern.json --output graph.csv --format csv
 
-Project: https://github.com/itzlicitt
+Note:
+  Generated contribution totals are simulated preview data.
+  They do not create actual GitHub contributions.
+
+Project: https://github.com/itzlicitt/commit
 `;
 
 async function main() {
@@ -46,6 +50,7 @@ async function main() {
       version: { type: "boolean", short: "v" },
       type: { type: "string", short: "t" },
       seed: { type: "string", short: "s" },
+      target: { type: "string" },
       output: { type: "string", short: "o" },
       input: { type: "string", short: "i" },
       format: { type: "string", short: "f" },
@@ -75,9 +80,21 @@ async function main() {
       throw new Error("Seed must be a valid number.");
     }
 
+    const target = values.target === undefined
+      ? undefined
+      : Number(values.target);
+
+    if (
+      target !== undefined &&
+      (!Number.isInteger(target) || target < 0 || target > 5460)
+    ) {
+      throw new Error("Target must be an integer between 0 and 5460.");
+    }
+
     const pattern = generatePattern({
       type: values.type ?? "random",
       seed,
+      target,
     });
 
     const output = values.output ?? "commit-pattern.json";
@@ -87,7 +104,12 @@ async function main() {
     console.log("\nPattern generated successfully!");
     console.log(`Type: ${pattern.type}`);
     console.log(`Seed: ${pattern.seed}`);
-    console.log(`Contributions: ${pattern.totalContributions}`);
+
+    if (pattern.target !== null) {
+      console.log(`Requested target: ${pattern.target}`);
+    }
+
+    console.log(`Simulated contributions: ${pattern.totalContributions}`);
     console.log(`Saved to: ${output}`);
     console.log("\nRun `commit preview` to see your graph.");
     return;
